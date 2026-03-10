@@ -58,8 +58,8 @@ extensions:
 
   search:
     enable: true
-    "cve":
-      "updateInterval": "2h"
+    cve:
+      updateInterval: "2h"
 
   ui:
     enable: true

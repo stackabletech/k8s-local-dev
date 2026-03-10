@@ -28,8 +28,8 @@ This repo contains a bunch of scripts to bring up a local Kubernetes environment
 The Zot registry caches images from:
 - Docker Hub (`docker.io`) → `/mirror/docker-io`
 - Stackable registry (`oci.stackable.tech`) → `/mirror/stackable`
-- Old Stackable registry (`docker.stackable.tech`) -> `/mirror/stackable`
-- Quay.io (`quay.io`) -> `/mirror/quay`
+- Old Stackable registry (`docker.stackable.tech`) → `/mirror/stackable`
+- Quay.io (`quay.io`) → `/mirror/quay`
 
 Features:
 - On-demand image synchronization
