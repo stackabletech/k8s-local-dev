@@ -31,7 +31,9 @@ The Zot registry caches images from:
 - Old Stackable registry (`docker.stackable.tech`) → `/mirror/stackable`
 - Quay.io (`quay.io`) → `/mirror/quay`
 
-Note that the mirror does not serve the same manifest digests as upstream, so images pinned by `@sha256` can't be pulled through it. See the comment at the top of `config/zot-config.yaml` for how to change that and what it costs.
+The mirror serves the same manifest digests as upstream, so images pinned by `@sha256` work through it. That relies on `preserveDigest` plus `compat` in `config/zot-config.yaml`; turning either off makes zot rewrite manifests and change their digests, and switching it means wiping the cache.
+
+The first pull of a large image usually times out after 60 seconds, because zot syncs it before answering and that exceeds its HTTP write timeout. The sync finishes in the background, so the retry succeeds. In a cluster this shows up as an `ImagePullBackOff` that clears on its own.
 
 Features:
 - On-demand image synchronization
