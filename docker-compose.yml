@@ -1,6 +1,6 @@
 services:
   zot-cache:
-    image: ghcr.io/project-zot/zot:v2.1.15
+    image: ghcr.io/project-zot/zot:v2.1.20
     container_name: zot-cache
     restart: unless-stopped
     command: ["serve", "/etc/zot/config.yaml"]

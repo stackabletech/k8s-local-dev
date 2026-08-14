@@ -31,6 +31,8 @@ The Zot registry caches images from:
 - Old Stackable registry (`docker.stackable.tech`) → `/mirror/stackable`
 - Quay.io (`quay.io`) → `/mirror/quay`
 
+Note that the mirror does not serve the same manifest digests as upstream, so images pinned by `@sha256` can't be pulled through it. See the comment at the top of `config/zot-config.yaml` for how to change that and what it costs.
+
 Features:
 - On-demand image synchronization
 - Garbage collection (24h intervals): It should clean up any mirrored images that have not been pulled in 30 days
@@ -60,6 +62,7 @@ These images should now appear in the Zot Web UI.
 - `registry-stop.sh`: Stop registry services
 - `registry-logs.sh`: View (tail) registry logs
 - `registry-cleanup.sh`: Clean up registry data (including the volume with the mirrored images)
+- `fix-dns.sh`: Repair `host.k3d.internal` resolution after a reboot (see [below](#hostk3dinternal-not-resolving))
 
 ## Push local images
 
@@ -79,6 +82,25 @@ host.k3d.internal:5000/sdp/nifi:2.4.0-stackable0.0.0-dev
 ```
 
 ## Help
+
+### `host.k3d.internal` not resolving
+
+Symptom: `ImagePullBackOff` everywhere, because the mirror can't be reached.
+
+k3d writes `host.k3d.internal` in two places when a cluster is created or started, and both decay:
+
+- the nodes' `/etc/hosts`, which survives but keeps pointing at the docker gateway from create time. That address changes across reboots and docker daemon restarts.
+- the `NodeHosts` key of the `coredns` ConfigMap, which k3s owns and rebuilds from the actual node list, dropping the record.
+
+Containerd resolves the mirror via the node's `/etc/hosts`, so the stale entry there is what breaks image pulls.
+
+```bash
+./fix-dns.sh <cluster-name>   # -n for a dry-run
+```
+
+The script rewrites the `/etc/hosts` entry on every node and writes the record to the `coredns-custom` ConfigMap, which k3s imports but does not manage, so it survives. Re-run it after a reboot.
+
+Tracked upstream in [k3d#1221](https://github.com/k3d-io/k3d/issues/1221) and [k3d#926](https://github.com/k3d-io/k3d/issues/926), both still open.
 
 ### Pods don't come up
 
@@ -101,6 +123,6 @@ sudo iptables -I INPUT -p tcp -d 172.21.0.1 --dport 5000 -j ACCEPT
 
 ### ImagePullBackOff
 
-One reason for this could be that you hibernated or restarted your computer.
-Sometimes the internal DNS resolution in k3d doesn't work afterwards and can't find the registry anymore.
-In that case the only solution I found so far is to create a new cluster but there _might_ be other ways.
+Usually this is the stale `host.k3d.internal` record after a hibernate or reboot.
+Run `./fix-dns.sh <cluster-name>`, see [above](#hostk3dinternal-not-resolving).
+Recreating the cluster also works but isn't necessary.

@@ -5,6 +5,9 @@ storage:
   gc: true
   gcDelay: "1h"
   gcInterval: "24h"
+  # Skip the full storage walk on startup when version and storage config are unchanged.
+  # Startup is otherwise proportional to cache size, which gets slow once the mirror grows.
+  fastRestart: true
   retention:
     delay: "24h"
     policies:
@@ -18,16 +21,27 @@ storage:
 http:
   address: "0.0.0.0"
   port: "5000"
+  # Required by sync's preserveDigest, see the comment above the sync extension.
+  # Without this zot refuses to start.
+  compat: ["docker2s2"]
 
 log:
   level: "info"
 
+# preserveDigest keeps the upstream manifest untouched. Without it zot rewrites
+# manifests to OCI on sync, which changes the manifest digest, so the mirror does
+# not serve what upstream serves and images pinned by @sha256 cannot be pulled
+# through it at all.
+#
+# It requires `compat: ["docker2s2"]` under `http`, and it only applies to images
+# synced after it was turned on. Changing it means wiping the cache.
 extensions:
   sync:
     enable: true
     registries:
       - urls: ["https://docker.io"]
         onDemand: true
+        preserveDigest: true
         maxRetries: 10
         retryDelay: "30s"
         tlsVerify: true
@@ -38,6 +52,7 @@ extensions:
 
       - urls: ["https://oci.stackable.tech", "https://docker.stackable.tech"]
         onDemand: true
+        preserveDigest: true
         maxRetries: 10
         retryDelay: "30s"
         tlsVerify: true
@@ -48,6 +63,7 @@ extensions:
 
       - urls: ["https://quay.io"]
         onDemand: true
+        preserveDigest: true
         maxRetries: 10
         retryDelay: "30s"
         tlsVerify: true
