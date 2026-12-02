@@ -21,29 +21,33 @@ storage:
 http:
   address: "0.0.0.0"
   port: "5000"
-  # Required by sync's preserveDigest, see the comment above the sync extension.
-  # Without this zot refuses to start.
+  # Store Docker manifests as they come from upstream. Without it zot skips Docker
+  # media types on sync, so most of Docker Hub cannot be pulled through the mirror
+  # and images pinned by @sha256 never match.
   compat: ["docker2s2"]
+  # Absolute deadline for writing a whole response. A streamed blob is one response,
+  # so this has to cover the slowest pull of the largest layer. Default is 60s.
+  writeTimeout: "30m"
 
 log:
   level: "info"
 
-# preserveDigest keeps the upstream manifest untouched. Without it zot rewrites
-# manifests to OCI on sync, which changes the manifest digest, so the mirror does
-# not serve what upstream serves and images pinned by @sha256 cannot be pulled
-# through it at all.
+# stream serves a missing image while it is still being synced, instead of only
+# answering once the whole image is local. It cannot be combined with
+# maxRetries/retryDelay.
 #
-# It requires `compat: ["docker2s2"]` under `http`, and it only applies to images
-# synced after it was turned on. Changing it means wiping the cache.
+# maxConcurrentStreams caps the distinct blobs streaming at once, across all
+# registries, and has to be the same on each of them. Above the cap zot falls back
+# to answering only after the full sync. The default of 32 is reached by two or
+# three large images pulled in parallel.
 extensions:
   sync:
     enable: true
     registries:
       - urls: ["https://docker.io"]
         onDemand: true
-        preserveDigest: true
-        maxRetries: 10
-        retryDelay: "30s"
+        stream: true
+        maxConcurrentStreams: 256
         tlsVerify: true
         syncTimeout: "1h"
         content:
@@ -52,9 +56,8 @@ extensions:
 
       - urls: ["https://oci.stackable.tech", "https://docker.stackable.tech"]
         onDemand: true
-        preserveDigest: true
-        maxRetries: 10
-        retryDelay: "30s"
+        stream: true
+        maxConcurrentStreams: 256
         tlsVerify: true
         syncTimeout: "1h"
         content:
@@ -63,9 +66,8 @@ extensions:
 
       - urls: ["https://quay.io"]
         onDemand: true
-        preserveDigest: true
-        maxRetries: 10
-        retryDelay: "30s"
+        stream: true
+        maxConcurrentStreams: 256
         tlsVerify: true
         syncTimeout: "1h"
         content:
