@@ -37,6 +37,8 @@ CLUSTER_NAME="${1:-}"
 [[ -n "$CLUSTER_NAME" ]] || die "Usage: $0 [-n] <cluster-name>"
 
 NETWORK="k3d-$CLUSTER_NAME"
+# Without this kubectl would patch whichever cluster the current context points at.
+KUBECTL=(kubectl --context "k3d-$CLUSTER_NAME")
 
 # Only server and agent nodes matter: that is where kubelet and containerd run.
 # Roles are filtered here rather than with two --filter flags, because docker
@@ -90,7 +92,7 @@ if $DRY_RUN; then
     done
     echo "--- coredns-custom ConfigMap ---"
     echo "$COREDNS_CUSTOM"
-    echo "  kubectl -n kube-system rollout restart deployment coredns"
+    echo "  ${KUBECTL[*]} -n kube-system rollout restart deployment coredns"
     exit 0
 fi
 
@@ -101,10 +103,10 @@ for node in "${NODES[@]}"; do
 done
 
 log "Applying coredns-custom ConfigMap..."
-printf '%s' "$COREDNS_CUSTOM" | kubectl apply -f -
+printf '%s' "$COREDNS_CUSTOM" | "${KUBECTL[@]}" apply -f -
 
 log "Restarting CoreDNS..."
-kubectl -n kube-system rollout restart deployment coredns
-kubectl -n kube-system rollout status deployment coredns --timeout=120s
+"${KUBECTL[@]}" -n kube-system rollout restart deployment coredns
+"${KUBECTL[@]}" -n kube-system rollout status deployment coredns --timeout=120s
 
 log "Done. host.k3d.internal -> $GATEWAY_IP"
