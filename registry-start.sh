@@ -2,7 +2,7 @@
 
 # Run from the directory that the script is in
 SCRIPT_DIR="$(dirname "$0")"
-pushd "$SCRIPT_DIR" > /dev/null
+cd "$SCRIPT_DIR"
 
 echo "Starting Zot Registry Cache..."
 docker compose up -d
@@ -10,10 +10,10 @@ docker compose up -d
 cat <<EOF
 Zot Registry Cache started!
 Registry UI:  http://localhost:5000
-Health check: http://localhost:5000/v2/_catalog
+Health check: http://localhost:5000/v2/
 Metrics:      http://localhost:5000/metrics
 
 
-To use with k3d clusters, run:
-k3d cluster create --config "$SCRIPT_DIR/k3d-config.yaml" [cluster-name]
+To create a k3d cluster, run:
+$SCRIPT_DIR/cluster-create.sh [cluster-name]
 EOF

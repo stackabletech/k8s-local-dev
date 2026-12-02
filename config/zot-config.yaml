@@ -5,6 +5,9 @@ storage:
   gc: true
   gcDelay: "1h"
   gcInterval: "24h"
+  # Skip the full storage walk on startup when version and storage config are unchanged.
+  # Startup is otherwise proportional to cache size, which gets slow once the mirror grows.
+  fastRestart: true
   retention:
     delay: "24h"
     policies:
@@ -18,18 +21,33 @@ storage:
 http:
   address: "0.0.0.0"
   port: "5000"
+  # Store Docker manifests as they come from upstream. Without it zot skips Docker
+  # media types on sync, so most of Docker Hub cannot be pulled through the mirror
+  # and images pinned by @sha256 never match.
+  compat: ["docker2s2"]
+  # Absolute deadline for writing a whole response. A streamed blob is one response,
+  # so this has to cover the slowest pull of the largest layer. Default is 60s.
+  writeTimeout: "30m"
 
 log:
   level: "info"
 
+# stream serves a missing image while it is still being synced, instead of only
+# answering once the whole image is local. It cannot be combined with
+# maxRetries/retryDelay.
+#
+# maxConcurrentStreams caps the distinct blobs streaming at once, across all
+# registries, and has to be the same on each of them. Above the cap zot falls back
+# to answering only after the full sync. The default of 32 is reached by two or
+# three large images pulled in parallel.
 extensions:
   sync:
     enable: true
     registries:
       - urls: ["https://docker.io"]
         onDemand: true
-        maxRetries: 10
-        retryDelay: "30s"
+        stream: true
+        maxConcurrentStreams: 256
         tlsVerify: true
         syncTimeout: "1h"
         content:
@@ -38,8 +56,8 @@ extensions:
 
       - urls: ["https://oci.stackable.tech", "https://docker.stackable.tech"]
         onDemand: true
-        maxRetries: 10
-        retryDelay: "30s"
+        stream: true
+        maxConcurrentStreams: 256
         tlsVerify: true
         syncTimeout: "1h"
         content:
@@ -48,8 +66,8 @@ extensions:
 
       - urls: ["https://quay.io"]
         onDemand: true
-        maxRetries: 10
-        retryDelay: "30s"
+        stream: true
+        maxConcurrentStreams: 256
         tlsVerify: true
         syncTimeout: "1h"
         content:
@@ -58,8 +76,8 @@ extensions:
 
   search:
     enable: true
-    "cve":
-      "updateInterval": "2h"
+    cve:
+      updateInterval: "2h"
 
   ui:
     enable: true
