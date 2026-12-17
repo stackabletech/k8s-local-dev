@@ -2,13 +2,8 @@ apiVersion: k3d.io/v1alpha5
 kind: Simple
 servers: 1
 agents: 0
-ports:
-  - port: 8080:80
-    nodeFilters:
-      - loadbalancer
-  - port: 8443:443
-    nodeFilters:
-      - loadbalancer
+# Pinned so a recreated cluster runs the Kubernetes version tests were verified on.
+image: rancher/k3s:v1.37.2-k3s1
 registries:
   config: k3d-registries.yaml
 options:
@@ -29,6 +24,16 @@ options:
           - server:*
           - agent:*
       - arg: --kubelet-arg=eviction-soft-grace-period=nodefs.available=2m,imagefs.available=2m,memory.available=30s
+        nodeFilters:
+          - server:*
+          - agent:*
+# Image garbage collection is percentage based too (85%/80% by default), which on a large disk
+# evicts images while hundreds of GB are still free, so every test run pulls them again.
+      - arg: --kubelet-arg=image-gc-high-threshold=95
+        nodeFilters:
+          - server:*
+          - agent:*
+      - arg: --kubelet-arg=image-gc-low-threshold=90
         nodeFilters:
           - server:*
           - agent:*
